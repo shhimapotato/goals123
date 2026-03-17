@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Check</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --border: #1f1f1f;
+    --text: #f0f0f0;
+    --muted: #444;
+    --muted2: #2a2a2a;
+    --c1: #ff4d4d;
+    --c2: #f5a623;
+    --c3: #4da6ff;
+    --c4: #3ecf8e;
+    --c5: #b97fff;
+    --c6: #e8e8e8;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    overflow: hidden;
+  }
+
+  /* ── VIEWS ── */
+  .view { position: fixed; inset: 0; transition: opacity 0.4s ease, transform 0.4s ease; }
+  .view.hidden { opacity: 0; pointer-events: none; transform: translateY(16px); }
+
+  /* ── MAIN VIEW ── */
+  #main-view {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    height: 100vh;
+  }
+
+  /* LEFT — Questions */
+  .questions-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 60px 64px;
+    gap: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .day-label {
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 40px;
+    font-weight: 400;
+  }
+
+  .question-item {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 22px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .question-item:first-of-type { border-top: 1px solid var(--border); }
+  .question-item:hover .q-text { opacity: 0.7; }
+
+  .q-number {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    min-width: 24px;
+    transition: color 0.2s;
+  }
+
+  .q-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(28px, 4vw, 52px);
+    letter-spacing: 0.03em;
+    line-height: 1;
+    color: var(--text);
+    flex: 1;
+    transition: all 0.25s;
+  }
+
+  .question-item.checked .q-text { color: var(--item-color); }
+  .question-item.checked .q-number { color: var(--item-color); opacity: 0.6; }
+
+  .q-accent {
+    position: absolute;
+    left: -64px;
+    top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 0 2px 2px 0;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  .question-item.checked .q-accent { opacity: 1; }
+
+  .q-check {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    background: transparent;
+  }
+
+  .question-item.checked .q-check {
+    border-color: transparent;
+    transform: scale(1.1);
+  }
+
+  .q-check svg {
+    opacity: 0;
+    transform: scale(0.3) rotate(-20deg);
+    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .question-item.checked .q-check svg {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  /* RIGHT — Panel */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 40px 36px;
+    gap: 32px;
+  }
+
+  .score-ring-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 24px 0 8px;
+  }
+
+  .score-ring {
+    position: relative;
+    width: 110px;
+    height: 110px;
+  }
+
+  .score-ring svg { transform: rotate(-90deg); }
+
+  .score-ring-bg {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 4;
+  }
+
+  .score-ring-fill {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.4s;
+    stroke-dasharray: 283;
+    stroke-dashoffset: 283;
+  }
+
+  .score-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .score-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 40px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .score-denom {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  .score-label {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* Streak */
+  .streak-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .streak-label {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .streak-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    color: var(--c2);
+    line-height: 1;
+  }
+
+  /* Calendar toggle */
+  .cal-toggle {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    user-select: none;
+  }
+
+  .cal-toggle:hover { border-color: var(--muted); }
+
+  .cal-toggle-label {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .cal-toggle-arrow {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* ── MOBILE ── */
+  @media (max-width: 768px) {
+    html, body { overflow: hidden; height: 100%; }
+
+    #main-view {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr auto;
+      height: 100dvh;
+    }
+
+    .questions-panel {
+      padding: 0 24px;
+      justify-content: flex-start;
+      border-right: none;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .day-label {
+      margin-bottom: 0;
+      padding: 20px 0 16px;
+      font-size: 10px;
+    }
+
+    .question-item {
+      padding: 18px 0;
+      gap: 16px;
+    }
+
+    .q-text {
+      font-size: clamp(26px, 7vw, 38px);
+    }
+
+    .q-accent { left: -24px; }
+
+    .q-number { font-size: 11px; min-width: 20px; }
+
+    .q-check { width: 26px; height: 26px; }
+
+    /* Mobile: right panel becomes a compact top stats bar */
+    .right-panel {
+      order: -1;
+      flex-direction: row;
+      padding: 16px 24px 12px;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .score-ring-wrap {
+      flex-direction: row;
+      gap: 10px;
+      padding: 0;
+      width: auto;
+      align-items: center;
+    }
+
+    .score-ring { width: 72px; height: 72px; }
+    .score-ring svg { width: 72px; height: 72px; }
+    .score-num { font-size: 26px; }
+    .score-denom { font-size: 8px; }
+    .score-label { font-size: 10px; letter-spacing: 0.1em; }
+
+    .streak-box {
+      border-radius: 8px;
+      padding: 10px 14px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      border: 1px solid var(--border);
+    }
+
+    .streak-label { font-size: 9px; }
+    .streak-num { font-size: 24px; }
+
+    .pillar-list { display: none; }
+
+    .cal-toggle {
+      border-radius: 8px;
+      padding: 10px 14px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .cal-toggle-label { font-size: 9px; }
+    .cal-toggle-arrow { font-size: 12px; }
+
+    /* Calendar mobile */
+    #cal-view {
+      padding: 24px 20px;
+      gap: 20px;
+    }
+
+    .cal-header { gap: 8px; }
+    .cal-month-label { font-size: 20px; min-width: 140px; }
+    .cal-back { font-size: 10px; }
+
+    .cal-day { border-radius: 6px; max-height: 52px; }
+    .cal-day-num { font-size: 15px; }
+    .cal-dot { width: 3px; height: 3px; }
+    .cal-wd { font-size: 9px; }
+  }
+
+
+  /* Pillar pills */
+  .pillar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .pillar-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    transition: all 0.25s;
+  }
+
+  .pillar-pill.active {
+    border-color: transparent;
+  }
+
+  .pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 0.2s;
+  }
+
+  .pillar-pill.active .pill-dot {
+    background: white;
+  }
+
+  .pill-name {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    transition: color 0.2s;
+  }
+
+  .pillar-pill.active .pill-name {
+    color: var(--text);
+  }
+
+  /* ── CALENDAR VIEW ── */
+  #cal-view {
+    display: flex;
+    flex-direction: column;
+    padding: 48px 56px;
+    gap: 32px;
+  }
+
+  .cal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cal-back {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+    border: none;
+    background: none;
+  }
+  .cal-back:hover { color: var(--text); }
+
+  .cal-month-nav {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .cal-month-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.05em;
+    min-width: 200px;
+    text-align: center;
+  }
+
+  .cal-nav-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    width: 32px; height: 32px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cal-nav-btn:hover { border-color: var(--muted); color: var(--text); }
+
+  .cal-grid-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+
+  .cal-wd {
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-bottom: 8px;
+  }
+
+  .cal-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 6px;
+    flex: 1;
+  }
+
+  .cal-day {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    gap: 4px;
+    max-height: 80px;
+  }
+
+  .cal-day:hover:not(.cal-empty):not(.cal-future) {
+    border-color: var(--border);
+    background: var(--surface);
+  }
+
+  .cal-day.cal-empty { pointer-events: none; }
+  .cal-day.cal-future { opacity: 0.2; pointer-events: none; }
+
+  .cal-day.cal-today {
+    border-color: #333;
+  }
+
+  .cal-day-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .cal-day.cal-future .cal-day-num { color: var(--muted); }
+
+  .cal-day-dots {
+    display: flex;
+    gap: 2px;
+  }
+
+  .cal-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+  }
+
+  .cal-day.cal-all {
+    background: rgba(255,255,255,0.03);
+  }
+
+  /* ── QUOTE BAR ── */
+  .quote-bar {
+    font-size: 12px;
+    font-style: italic;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    padding: 16px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+    transition: opacity 0.6s ease;
+    max-width: 560px;
+  }
+
+  .quote-bar span {
+    display: block;
+    font-size: 10px;
+    font-style: normal;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #333;
+    margin-top: 6px;
+  }
+
+  /* ── COUNTDOWN ── */
+  .countdown {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 30;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 14px;
+    transition: color 0.4s;
+  }
+
+  .countdown.urgent { color: #ff4d4d; border-color: #ff4d4d30; }
+
+  /* ── CONFETTI CANVAS ── */
+  #confetti-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    pointer-events: none;
+  }
+
+  @media (max-width: 768px) {
+    .quote-bar { font-size: 11px; padding: 12px 0 14px; margin-bottom: 0; }
+    .countdown { font-size: 11px; padding: 5px 10px; top: auto; bottom: 20px; right: 20px; }
+  }
+  @keyframes checkBounce {
+    0% { transform: scale(1); }
+    40% { transform: scale(0.94); }
+    100% { transform: scale(1); }
+  }
+
+  .question-item.just-checked {
+    animation: checkBounce 0.3s ease;
+  }
+</style>
+</head>
+<body>
+
+<!-- MAIN VIEW -->
+<div class="view" id="main-view">
+
+  <!-- Countdown corner -->
+  <div class="countdown" id="countdown">24:00:00 left</div>
+
+  <div class="questions-panel">
+    <!-- Quote banner -->
+    <div class="quote-bar" id="quoteBar"></div>
+    <div class="day-label" id="dayLabel"></div>
+
+    <div class="question-item" data-key="stronger" data-color="var(--c1)" onclick="toggle(this)" style="--item-color: var(--c1)">
+      <div class="q-accent" style="background: var(--c1)"></div>
+      <div class="q-number">01</div>
+      <div class="q-text">BECAME STRONGER</div>
+      <div class="q-check" style="">
+        <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+          <path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="question-item" data-key="richer" data-color="var(--c2)" onclick="toggle(this)" style="--item-color: var(--c2)">
+      <div class="q-accent" style="background: var(--c2)"></div>
+      <div class="q-number">02</div>
+      <div class="q-text">BECAME RICHER</div>
+      <div class="q-check">
+        <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+          <path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="question-item" data-key="smarter" data-color="var(--c3)" onclick="toggle(this)" style="--item-color: var(--c3)">
+      <div class="q-accent" style="background: var(--c3)"></div>
+      <div class="q-number">03</div>
+      <div class="q-text">BECAME SMARTER</div>
+      <div class="q-check">
+        <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+          <path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="question-item" data-key="healthier" data-color="var(--c4)" onclick="toggle(this)" style="--item-color: var(--c4)">
+      <div class="q-accent" style="background: var(--c4)"></div>
+      <div class="q-number">04</div>
+      <div class="q-text">BECAME HEALTHIER</div>
+      <div class="q-check">
+        <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+          <path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="question-item" data-key="sociable" data-color="var(--c5)" onclick="toggle(this)" style="--item-color: var(--c5)">
+      <div class="q-accent" style="background: var(--c5)"></div>
+      <div class="q-number">05</div>
+      <div class="q-text">BECAME MORE SOCIAL</div>
+      <div class="q-check">
+        <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+          <path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="question-item" data-key="free" data-color="var(--c6)" onclick="toggle(this)" style="--item-color: var(--c6)">
+      <div class="q-accent" style="background: var(--c6)"></div>
+      <div class="q-number">06</div>
+      <div class="q-text">BECAME FREE</div>
+      <div class="q-check">
+        <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+          <path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="score-ring-wrap">
+      <div class="score-ring">
+        <svg viewBox="0 0 110 110" style="width:100%;height:100%">
+          <circle class="score-ring-bg" cx="55" cy="55" r="45"/>
+          <circle class="score-ring-fill" id="ringFill" cx="55" cy="55" r="45"/>
+        </svg>
+        <div class="score-center">
+          <div class="score-num" id="scoreNum">0</div>
+          <div class="score-denom">OF 6</div>
+        </div>
+      </div>
+      <div class="score-label" id="scoreLabel">Today's Score</div>
+    </div>
+
+    <div class="streak-box">
+      <div class="streak-label">Day Streak 🔥</div>
+      <div class="streak-num" id="streakNum">0</div>
+    </div>
+
+    <div class="pillar-list" id="pillarList"></div>
+
+    <div class="cal-toggle" onclick="showCal()">
+      <span class="cal-toggle-label">View Calendar</span>
+      <span class="cal-toggle-arrow">→</span>
+    </div>
+  </div>
+</div>
+
+<!-- CALENDAR VIEW -->
+<div class="view hidden" id="cal-view">
+  <div class="cal-header">
+    <button class="cal-back" onclick="hideCal()">← Back</button>
+    <div class="cal-month-nav">
+      <button class="cal-nav-btn" id="calPrev">‹</button>
+      <div class="cal-month-label" id="calMonthLabel"></div>
+      <button class="cal-nav-btn" id="calNext">›</button>
+    </div>
+    <div style="width:80px"></div>
+  </div>
+  <div class="cal-grid-wrap">
+    <div class="cal-weekdays">
+      <div class="cal-wd">Sun</div><div class="cal-wd">Mon</div><div class="cal-wd">Tue</div>
+      <div class="cal-wd">Wed</div><div class="cal-wd">Thu</div><div class="cal-wd">Fri</div>
+      <div class="cal-wd">Sat</div>
+    </div>
+    <div class="cal-days" id="calDays"></div>
+  </div>
+</div>
+
+<script>
+const KEYS = ['stronger','richer','smarter','healthier','sociable','free'];
+const LABELS = ['Stronger','Richer','Smarter','Healthier','Social','Free'];
+const COLORS = { stronger:'#ff4d4d', richer:'#f5a623', smarter:'#4da6ff', healthier:'#3ecf8e', sociable:'#b97fff', free:'#ffffff' };
+const CSS_COLORS = { stronger:'var(--c1)', richer:'var(--c2)', smarter:'var(--c3)', healthier:'var(--c4)', sociable:'var(--c5)', free:'var(--c6)' };
+
+const now = new Date();
+let calYear = now.getFullYear(), calMonth = now.getMonth();
+
+function sk(y, m, d) { return `acc_${y}_${String(m+1).padStart(2,'0')}_${String(d).padStart(2,'0')}`; }
+function loadDay(y, m, d) { try { return JSON.parse(localStorage.getItem(sk(y,m,d)) || '{}'); } catch { return {}; } }
+function saveDay(y, m, d, data) { try { localStorage.setItem(sk(y,m,d), JSON.stringify(data)); } catch {} }
+
+function todayData() { return loadDay(now.getFullYear(), now.getMonth(), now.getDate()); }
+function saveTodayData(data) { saveDay(now.getFullYear(), now.getMonth(), now.getDate(), data); }
+
+// Day label
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+document.getElementById('dayLabel').textContent = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
+
+// Audio
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playCheck() {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(900, audioCtx.currentTime + 0.08);
+  gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+  osc.start(audioCtx.currentTime);
+  osc.stop(audioCtx.currentTime + 0.18);
+}
+
+function playUncheck() {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.12);
+  gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+  osc.start(audioCtx.currentTime);
+  osc.stop(audioCtx.currentTime + 0.18);
+}
+
+function playComplete() {
+  // All 6 done — plays a little ascending chime
+  const notes = [600, 750, 900, 1200];
+  notes.forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'sine';
+    const t = audioCtx.currentTime + i * 0.1;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.15, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    osc.start(t);
+    osc.stop(t + 0.25);
+  });
+}
+
+function toggle(el) {
+  // Resume context on first interaction (browser policy)
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const key = el.dataset.key;
+  const data = todayData();
+  data[key] = !data[key];
+  saveTodayData(data);
+  el.classList.toggle('checked', !!data[key]);
+  const color = COLORS[key];
+  const check = el.querySelector('.q-check');
+  check.style.background = data[key] ? color : '';
+  check.style.borderColor = data[key] ? color : '';
+  el.classList.add('just-checked');
+  setTimeout(() => el.classList.remove('just-checked'), 300);
+
+  // Sound
+  const allCount = KEYS.filter(k => data[k]).length;
+  if (data[key] && allCount === 6) { playComplete(); launchConfetti(); }
+  else if (data[key]) playCheck();
+  else playUncheck();
+
+  updateScore();
+  renderPillars();
+}
+
+function updateScore() {
+  const data = todayData();
+  const count = KEYS.filter(k => data[k]).length;
+  document.getElementById('scoreNum').textContent = count;
+
+  const circumference = 283;
+  const offset = circumference - (count / 6) * circumference;
+  const fill = document.getElementById('ringFill');
+  fill.style.strokeDashoffset = offset;
+
+  // Color based on score
+  const ringColors = ['#333','#ff4d4d','#f5a623','#4da6ff','#3ecf8e','#b97fff','#e8e8e8'];
+  fill.style.stroke = ringColors[count];
+
+  // Label
+  const label = document.getElementById('scoreLabel');
+  if (count === 6) {
+    label.textContent = 'one step closer!';
+    label.style.color = '#e8e8e8';
+    label.style.fontStyle = 'italic';
+  } else {
+    label.textContent = "Today's Score";
+    label.style.color = '';
+    label.style.fontStyle = '';
+  }
+
+  // Streak
+  document.getElementById('streakNum').textContent = computeStreak();
+}
+
+function renderPillars() {
+  const data = todayData();
+  const list = document.getElementById('pillarList');
+  list.innerHTML = KEYS.map((k, i) => `
+    <div class="pillar-pill ${data[k] ? 'active' : ''}" style="${data[k] ? `background: ${COLORS[k]}18; border-color: ${COLORS[k]}30` : ''}">
+      <div class="pill-dot" style="${data[k] ? `background: ${COLORS[k]}` : ''}"></div>
+      <div class="pill-name">${LABELS[i]}</div>
+    </div>
+  `).join('');
+}
+
+function computeStreak() {
+  let streak = 0;
+  const d = new Date(now); d.setHours(0,0,0,0);
+  while (true) {
+    const data = loadDay(d.getFullYear(), d.getMonth(), d.getDate());
+    if (KEYS.filter(k => data[k]).length === 6) { streak++; d.setDate(d.getDate()-1); }
+    else break;
+  }
+  return streak;
+}
+
+// Sync checkboxes on load
+function syncChecks() {
+  const data = todayData();
+  document.querySelectorAll('.question-item').forEach(el => {
+    const key = el.dataset.key;
+    const checked = !!data[key];
+    el.classList.toggle('checked', checked);
+    const check = el.querySelector('.q-check');
+    check.style.background = checked ? COLORS[key] : '';
+    check.style.borderColor = checked ? COLORS[key] : '';
+  });
+}
+
+// Calendar
+function showCal() {
+  document.getElementById('main-view').classList.add('hidden');
+  document.getElementById('cal-view').classList.remove('hidden');
+  renderCal();
+}
+
+function hideCal() {
+  document.getElementById('cal-view').classList.add('hidden');
+  document.getElementById('main-view').classList.remove('hidden');
+}
+
+document.getElementById('calPrev').onclick = () => {
+  calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCal();
+};
+document.getElementById('calNext').onclick = () => {
+  if (calYear === now.getFullYear() && calMonth === now.getMonth()) return;
+  calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCal();
+};
+
+function renderCal() {
+  document.getElementById('calMonthLabel').textContent = `${MONTHS[calMonth]} ${calYear}`;
+  const grid = document.getElementById('calDays');
+  grid.innerHTML = '';
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const todayNum = now.getDate(), todayMo = now.getMonth(), todayYr = now.getFullYear();
+
+  for (let i = 0; i < firstDay; i++) {
+    const el = document.createElement('div');
+    el.className = 'cal-day cal-empty';
+    grid.appendChild(el);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const isToday = d === todayNum && calMonth === todayMo && calYear === todayYr;
+    const isFuture = new Date(calYear, calMonth, d) > new Date(todayYr, todayMo, todayNum);
+    const data = loadDay(calYear, calMonth, d);
+    const done = KEYS.filter(k => data[k]);
+
+    const el = document.createElement('div');
+    el.className = `cal-day${isToday ? ' cal-today' : ''}${isFuture ? ' cal-future' : ''}${done.length === 5 ? ' cal-all' : ''}`;
+    el.innerHTML = `
+      <div class="cal-day-num">${d}</div>
+      <div class="cal-day-dots">${done.map(k => `<div class="cal-dot" style="background:${COLORS[k]}"></div>`).join('')}</div>
+    `;
+    grid.appendChild(el);
+  }
+}
+
+syncChecks();
+updateScore();
+renderPillars();
+
+// ── QUOTES ──
+const QUOTES = [
+  { text: "Stop being a little bitch to yourself. No one else is going to fix your life.", author: "David Goggins" },
+  { text: "You're not tired. You're soft. There's a difference.", author: "David Goggins" },
+  { text: "Every time you quit, you're telling yourself you're a quitter. That shit compounds.", author: "David Goggins" },
+  { text: "Nobody cares about your excuses. The scoreboard doesn't care. Get up.", author: "David Goggins" },
+  { text: "Your comfort zone is a prison you built yourself and decorated to feel like home.", author: "David Goggins" },
+  { text: "Pain is just weakness leaving the body — and you are full of weakness. Get to work.", author: "David Goggins" },
+  { text: "Don't stop when you're tired. Stop when you're done.", author: "David Goggins" },
+  { text: "Your mind gives up before your body does. Remember that every time.", author: "David Goggins" },
+  { text: "No one is coming to save you. That is the greatest news you will ever hear.", author: "David Goggins" },
+  { text: "Stay hard. Every day is a war and you need to show up armed.", author: "David Goggins" },
+  { text: "You have 24 hours. So did every person you admire. Stop wasting them.", author: "David Goggins" },
+  { text: "Most people are scared to be great. That fear is why they stay broke and average their whole lives.", author: "Andrew Tate" },
+  { text: "You want to be rich but you won't skip one night of Netflix. Be honest with yourself.", author: "Andrew Tate" },
+  { text: "The version of you that makes excuses and the version that wins cannot coexist. Kill one.", author: "Andrew Tate" },
+  { text: "Broke men argue about what's fair. Rich men figure out what's possible.", author: "Andrew Tate" },
+  { text: "Most people won't be great. They'll be comfortable. Comfortable is just slow failure.", author: "Andrew Tate" },
+  { text: "You're one decision away from a completely different life. Stop overthinking it and move.", author: "Andrew Tate" },
+  { text: "The world doesn't owe you shit. It never did. Build or get left behind.", author: "Andrew Tate" },
+  { text: "You're either building your dream or building someone else's. Wake the hell up.", author: "Andrew Tate" },
+  { text: "Every day you don't improve you're getting worse. There is no neutral.", author: "Andrew Tate" },
+  { text: "The Matrix wants you average. Reject average entirely.", author: "Andrew Tate" },
+  { text: "Hard times create strong men. You're in training, whether you like it or not.", author: "Andrew Tate" },
+  { text: "Suffering is the true test of life. Embrace it.", author: "David Goggins" },
+  { text: "Discipline is doing what needs to be done, even when every part of you doesn't want to.", author: "David Goggins" },
+  { text: "The cost of being broke is too high. Work like your future depends on it — because it does.", author: "Andrew Tate" },
+];
+
+function showQuote() {
+  const idx = Math.floor((Date.now() / 86400000)) % QUOTES.length;
+  const q = QUOTES[idx];
+  document.getElementById('quoteBar').innerHTML = `"${q.text}" <span>— ${q.author}</span>`;
+}
+showQuote();
+
+// ── COUNTDOWN ──
+function updateCountdown() {
+  const t = new Date();
+  const midnight = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 0, 0, 0, 0);
+  const diff = midnight - t;
+  const h = String(Math.floor(diff / 3600000)).padStart(2,'0');
+  const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2,'0');
+  const s = String(Math.floor((diff % 60000) / 1000)).padStart(2,'0');
+  const el = document.getElementById('countdown');
+  el.textContent = `${h}:${m}:${s} LEFT`;
+  el.classList.toggle('urgent', diff < 3600000);
+}
+updateCountdown();
+setInterval(updateCountdown, 1000);
+
+// ── CONFETTI ──
+const confCanvas = document.createElement('canvas');
+confCanvas.id = 'confetti-canvas';
+document.body.appendChild(confCanvas);
+const confCtx = confCanvas.getContext('2d');
+let confParticles = [];
+let confRunning = false;
+
+function resizeConf() { confCanvas.width = window.innerWidth; confCanvas.height = window.innerHeight; }
+resizeConf();
+window.addEventListener('resize', resizeConf);
+
+function launchConfetti() {
+  confParticles = [];
+  const colors = ['#ff4d4d','#f5a623','#4da6ff','#3ecf8e','#b97fff','#ffffff','#ffdd57'];
+  const cx = confCanvas.width / 2;
+  const cy = confCanvas.height / 2;
+  for (let i = 0; i < 220; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 4 + Math.random() * 12;
+    confParticles.push({
+      x: cx, y: cy,
+      w: 5 + Math.random() * 9,
+      h: 8 + Math.random() * 7,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.2,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 6,
+      gravity: 0.35,
+      alpha: 1,
+    });
+  }
+  if (!confRunning) { confRunning = true; animConf(); }
+}
+
+function animConf() {
+  confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+  confParticles.forEach(p => {
+    p.vx *= 0.98;
+    p.vy += p.gravity;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.rot += p.rotSpeed;
+    if (p.y > confCanvas.height * 0.75) p.alpha -= 0.03;
+    confCtx.save();
+    confCtx.globalAlpha = Math.max(0, p.alpha);
+    confCtx.translate(p.x, p.y);
+    confCtx.rotate(p.rot);
+    confCtx.fillStyle = p.color;
+    confCtx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+    confCtx.restore();
+  });
+  confParticles = confParticles.filter(p => p.alpha > 0);
+  if (confParticles.length > 0) requestAnimationFrame(animConf);
+  else { confRunning = false; confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height); }
+}
+</script>
+</body>
+</html>
